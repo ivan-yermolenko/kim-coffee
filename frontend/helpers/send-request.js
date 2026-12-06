@@ -135,13 +135,13 @@ var UpdateCertificate = function (id, amountInput, nameInput) {
     })
 }
 
-var CreateCertificate = function ({ amountInput, nameInput, qrCodeUrl, hasGeneratedQr }) {
+var CreateCertificate = function ({ amountInput, nameInput, qrCodeUrl, hasGeneratedQr, lastCreatedId }) {
     toggleIsLoading(true);
 
     sendRequest('POST', createCertificateUrl, {
         amount: +amountInput.value,
         name: nameInput.value.trim(),
-    }, () => CreateCertificate({ amountInput, nameInput, qrCodeUrl, hasGeneratedQr })).then((res) => {
+    }, () => CreateCertificate({ amountInput, nameInput, qrCodeUrl, hasGeneratedQr, lastCreatedId })).then((res) => {
         toggleIsLoading(false);
         if (res) {
             amountInput.value = '';
@@ -149,6 +149,7 @@ var CreateCertificate = function ({ amountInput, nameInput, qrCodeUrl, hasGenera
             generateQrCode(res.id);
             qrCodeUrl.value = getQrCodeUrl(res.id);
             if (hasGeneratedQr) hasGeneratedQr.value = true;
+            if (lastCreatedId) lastCreatedId.value = res.id;
             ShowToast('Сертифікат створено! Натисніть на QR для завантаження', 'success');
         }
     }).catch((error) => {
