@@ -232,12 +232,14 @@ nav p.nav-active {
     background: var(--coffee-surface);
     border: 1px solid var(--coffee-border);
     box-shadow: 0 2px 8px rgba(47, 30, 20, 0.05);
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
     animation: fadeInUp 0.2s ease;
 }
 
 .certificates__certificate:hover {
     transform: translateY(-1px);
+    border-color: var(--coffee-accent);
     box-shadow: 0 4px 14px rgba(47, 30, 20, 0.1);
 }
 
@@ -295,6 +297,17 @@ nav p.nav-active {
     background: var(--coffee-surface);
     border: 1px dashed var(--coffee-border);
     border-radius: 12px;
+}
+
+.form-back-row {
+    width: 100%;
+    display: flex;
+    justify-content: flex-start;
+}
+
+.form-back-btn {
+    padding: 6px 12px;
+    font-size: 13px;
 }
 
 /* Update & create certificate */

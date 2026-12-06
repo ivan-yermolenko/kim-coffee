@@ -86,7 +86,7 @@
                 <h2 class="login__title">Вхід для персоналу ☕</h2>
                 <label>
                     Пароль
-                    <input type="password" v-model="password" @keyup.enter="doLogin" placeholder="Введіть пароль">
+                    <input type="password" v-model="password" @keyup.enter="doLogin" placeholder="Введіть пароль" autofocus>
                 </label>
                 <button @click="doLogin" :disabled="!password.length">Авторизуватися</button>
             </div>
@@ -109,7 +109,10 @@
                             </div>
                         </div>
                         <div v-if="filtredCertificates.length" class="certificates__certificates">
-                            <div class="certificates__certificate" v-for="certificate of filtredCertificates" :key="certificate.id">
+                            <div class="certificates__certificate"
+                                 v-for="certificate of filtredCertificates"
+                                 :key="certificate.id"
+                                 @click="changeState(routeState.Update, certificate.id)">
                                 <div class="certificates__certificate-description">
                                     <p class="certificates__certificate-name">{{ certificate.name }}</p>
                                     <span class="certificates__balance-pill" :class="{ 'certificates__balance-pill--empty': Number(certificate.amount) === 0 }">
@@ -117,13 +120,13 @@
                                     </span>
                                 </div>
                                 <div class="certificates__certificate-actions">
-                                    <button class="button-secondary" @click="copyCertificateLink(certificate.id)" title="Скопіювати посилання">
+                                    <button class="button-secondary" @click.stop="copyCertificateLink(certificate.id)" title="Скопіювати посилання">
                                         🔗
                                     </button>
-                                    <button @click="changeState(routeState.Update, certificate.id)" title="Редагувати">
+                                    <button @click.stop="changeState(routeState.Update, certificate.id)" title="Редагувати">
                                         <img src="frontend/assets/edit.svg" alt="Edit" width="20" height="20">
                                     </button>
-                                    <button @click="deleteCertificate(certificate.id)" class="button-delete" title="Видалити">
+                                    <button @click.stop="deleteCertificate(certificate.id)" class="button-delete" title="Видалити">
                                         <img src="frontend/assets/delete.svg" alt="Delete" width="20" height="20">
                                     </button>
                                 </div>
@@ -142,6 +145,9 @@
                         <p class="loader__text">Завантаження даних...</p>
                     </div>
                     <div :class="currentCertificate?.id ? 'certificate-update__container' : 'element-hidden'">
+                        <div class="form-back-row">
+                            <button type="button" class="button-secondary form-back-btn" @click="changeState(routeState.AllCertificates)">← Назад до списку</button>
+                        </div>
                         <div class="certificate__canvas-wrapper">
                             <canvas @click="downloadQrcode" :class="isLoading ? 'certificate__canvas--hidden' : ''"
                                     id="qrcode"></canvas>
@@ -151,12 +157,14 @@
                             <label>
                                 Назва сертифіката
                                 <input class="certificate__amount-input" v-model="nameInput" type="text"
+                                       @keyup.enter="String(amountInput).trim().length && nameInput.trim().length && updateCertificate()"
                                        placeholder="Введіть ім'я сертифікату">
                                 <span nameInputError class="ui-error"></span>
                             </label>
                             <label>
                                 Поточний баланс сертифіката (грн)
                                 <input class="certificate__amount-input" @input="validateAmountInput($event, amountInput)" v-model="amountInput" type="text"
+                                       @keyup.enter="String(amountInput).trim().length && nameInput.trim().length && updateCertificate()"
                                        placeholder="Введіть баланс (грн)">
                             </label>
                             <div class="quick-adjust">
@@ -174,6 +182,9 @@
 
                 <div class="certificate__create" v-if="state === routeState.Create">
                     <div class="certificate-create__container">
+                        <div class="form-back-row">
+                            <button type="button" class="button-secondary form-back-btn" @click="changeState(routeState.AllCertificates)">← Назад до списку</button>
+                        </div>
                         <div class="certificate__canvas-wrapper">
                             <div v-if="isLoading" class="loader-wrapper">
                                 <div class="loader"></div>
@@ -182,17 +193,22 @@
                             <canvas @click="downloadQrcode" :class="isLoading || !hasGeneratedQr ? 'certificate__canvas--hidden' : ''"
                                     id="qrcode"></canvas>
                             <span v-if="hasGeneratedQr && !isLoading" class="certificate__qr-hint">Натисніть на QR-код, щоб завантажити SVG</span>
+                            <button v-if="hasGeneratedQr && lastCreatedId && !isLoading" type="button" class="button-secondary form-back-btn" @click="copyCertificateLink(lastCreatedId)">
+                                Скопіювати посилання для клієнта
+                            </button>
                         </div>
                         <div class="certificate__create-action">
                             <label>
                                 Назва сертифіката
                                 <input class="certificate__amount-input" v-model="nameInput" type="text"
+                                       @keyup.enter="String(amountInput).trim().length && nameInput.trim().length && createCertificate()"
                                        placeholder="Введіть ім'я сертифікату">
                                 <span nameInputError class="ui-error"></span>
                             </label>
                             <label>
                                 Баланс сертифіката (грн)
                                 <input class="certificate__amount-input" @input="validateAmountInput($event, amountInput)" v-model="amountInput" type="text"
+                                       @keyup.enter="String(amountInput).trim().length && nameInput.trim().length && createCertificate()"
                                        placeholder="Введіть баланс (грн)">
                             </label>
                             <button @click="createCertificate()" :disabled="!String(amountInput).trim().length || !nameInput.trim().length">
@@ -217,7 +233,7 @@
             // methods
             var doLogin = () => DoLogin(password.value)
             var doLogout = () => DoLogout()
-            var createCertificate = () => CreateCertificate({amountInput, nameInput, qrCodeUrl, hasGeneratedQr});
+            var createCertificate = () => CreateCertificate({amountInput, nameInput, qrCodeUrl, hasGeneratedQr, lastCreatedId});
             var updateCertificate = () => UpdateCertificate(currentCertificate.value.id, amountInput, nameInput)
             var deleteCertificate = (id) => DeleteCertificate(id, allCertificates);
             var validateAmountInput = (event) => amountInput.value = event.target.value.replace(/[^0-9]/g, '');
@@ -242,6 +258,7 @@
             var password = ref('');
             var searchInput = ref('');
             var hasGeneratedQr = ref(false);
+            var lastCreatedId = ref('');
             var toast = ref({ message: '', type: 'success' });
             var toastTimer = null;
 
@@ -322,6 +339,7 @@
                 amountInput.value = '';
                 nameInput.value = '';
                 hasGeneratedQr.value = false;
+                lastCreatedId.value = '';
 
                 qrCodeUrl.value = getQrCodeUrl(id);
 
@@ -386,6 +404,7 @@
                 isLoading,
                 isSlowLoading,
                 hasGeneratedQr,
+                lastCreatedId,
                 state,
                 allCertificates,
                 currentCertificate,
