@@ -1,112 +1,195 @@
+:root {
+    --coffee-bg: #f8f1e7;
+    --coffee-surface: #fffdf9;
+    --coffee-card: #f5e9da;
+    --coffee-border: #e5d3bc;
+    --coffee-text: #2f1e14;
+    --coffee-muted: #7b6150;
+    --coffee-accent: #b86b35;
+    --coffee-accent-hover: #9f5826;
+    --coffee-accent-active: #85471c;
+    --coffee-danger: #c94444;
+    --coffee-danger-hover: #ad3434;
+    --coffee-success: #3e8e55;
+}
+
+body {
+    color: var(--coffee-text);
+    background-color: #efe3d3;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
 input[type="text"],
 input[type="password"] {
-    width: 300px;
-    padding: 10px 15px;
+    width: 100%;
+    max-width: 340px;
+    padding: 11px 14px;
     font-size: 16px;
-    border: 2px solid #ddd;
-    border-radius: 5px;
+    color: var(--coffee-text);
+    background: var(--coffee-surface);
+    border: 1.5px solid var(--coffee-border);
+    border-radius: 10px;
     outline: none;
-    transition: all 0.3s ease;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: 0 1px 3px rgba(47, 30, 20, 0.06);
 }
 
 input[type="text"]:focus,
 input[type="password"]:focus {
-    border-color: #007bff;
-    box-shadow: 0 4px 10px rgba(0, 123, 255, 0.2);
+    border-color: var(--coffee-accent);
+    box-shadow: 0 0 0 3px rgba(184, 107, 53, 0.18);
 }
 
 input[type="text"]::placeholder,
 input[type="password"]::placeholder {
-    color: #aaa;
+    color: #b19c8b;
 }
 
 input[type="text"]:hover,
 input[type="password"]:hover {
-    border-color: #0056b3;
+    border-color: #cca986;
+}
+
+label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--coffee-muted);
 }
 
 @media (max-width: 1024px) {
     label {
         width: 100%;
-        text-align: center;
     }
 }
 
 /* Загальні стилі для кнопок */
 button {
-    padding: 10px 20px;
-    font-size: 16px;
-    font-weight: bold;
-    border-radius: 5px;
-    border: 2px solid transparent;
-    background-color: #4CAF50;
-    color: white;
+    padding: 11px 20px;
+    font-size: 15px;
+    font-weight: 600;
+    border-radius: 10px;
+    border: 1.5px solid transparent;
+    background-color: var(--coffee-accent);
+    color: #fff;
     cursor: pointer;
-    transition: all 0.3s ease;
+    transition: background-color 0.2s ease, transform 0.12s ease, box-shadow 0.2s ease;
     outline: none;
+    box-shadow: 0 2px 6px rgba(47, 30, 20, 0.12);
 }
 
-/* Стиль кнопки при наведені */
 button:hover {
-    background-color: #45a049;        /* Темніший зелений колір при наведенні */
-    border-color: #388e3c;             /* Зміна кольору бордера */
+    background-color: var(--coffee-accent-hover);
 }
 
-/* Стиль кнопки при натисканні */
 button:active {
-    background-color: #367c39;        /* Темніший зелений при натисканні */
-    transform: scale(0.98);            /* Трохи зменшити розмір кнопки */
+    background-color: var(--coffee-accent-active);
+    transform: scale(0.98);
 }
 
-/* Стиль кнопки при фокусі */
-button:focus {
-    outline: 2px solid #388e3c;        /* Додати контур при фокусі */
+button:focus-visible {
+    outline: 2px solid var(--coffee-accent);
+    outline-offset: 2px;
+}
+
+button.button-secondary {
+    background-color: var(--coffee-surface);
+    color: var(--coffee-text);
+    border-color: var(--coffee-border);
+    box-shadow: none;
+}
+
+button.button-secondary:hover {
+    background-color: var(--coffee-card);
 }
 
 button.button-delete {
-    background: #da4747;
+    background: var(--coffee-danger);
 }
 
-button.button-delete:focus {
-    outline: 2px solid #ff5c5c
+button.button-delete:hover {
+    background: var(--coffee-danger-hover);
 }
 
-button.button-delete:active {
-    background: #fb8787;
+button.button-delete:focus-visible {
+    outline: 2px solid var(--coffee-danger);
 }
 
-/* Для кнопки, що є деактивованою */
 button:disabled {
-    background-color: #d3d3d3;         /* Світло-сірий фон для деактивованої кнопки */
-    border-color: #a9a9a9;             /* Світло-сірий бордер */
-    color: #7f7f7f;                    /* Світло-сірий текст */
-    cursor: not-allowed;               /* Курсор у вигляді заборони */
+    background-color: #dfd3c5;
+    border-color: transparent;
+    color: #9b8878;
+    cursor: not-allowed;
+    box-shadow: none;
+    transform: none;
 }
 
+/* Coffee Loader */
+.loader-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 32px 16px;
+    text-align: center;
+}
 
-/*  */
 .loader {
-    border: 4px solid #f3f3f3; /* Світлий колір основи */
-    border-top: 4px solid #3498db; /* Основний колір анімації */
-    border-radius: 50%; /* Робить форму кола */
-    width: 40px; /* Ширина */
-    height: 40px; /* Висота */
-    animation: spin 1s linear infinite; /* Анімація обертання */
+    width: 44px;
+    height: 44px;
+    border: 4px solid rgba(184, 107, 53, 0.2);
+    border-top-color: var(--coffee-accent);
+    border-radius: 50%;
+    animation: spin 0.85s linear infinite;
+}
+
+.loader-wrapper--card {
+    background: rgba(253, 252, 227, 0.94);
+    border-radius: 16px;
+    padding: 28px 24px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    max-width: 300px;
+}
+
+.loader__text {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--coffee-text);
+}
+
+.loader__subtext {
+    font-size: 13px;
+    color: var(--coffee-muted);
+    max-width: 240px;
+    line-height: 1.4;
 }
 
 @keyframes spin {
-    0% {
-        transform: rotate(0deg); /* Початковий стан */
-    }
-    100% {
-        transform: rotate(360deg); /* Кінець обертання */
+    to {
+        transform: rotate(360deg);
     }
 }
 
-/*  */
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Errors & Toasts */
 .ui-error {
-    color: red;
+    color: var(--coffee-danger);
+    font-size: 13px;
+    font-weight: 500;
+    min-height: 18px;
 }
 
 .toast {
@@ -115,27 +198,33 @@ button:disabled {
     right: 20px;
     z-index: 1000;
     padding: 12px 20px;
-    border-radius: 8px;
+    border-radius: 10px;
     color: #fff;
-    font-weight: bold;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    font-weight: 600;
+    font-size: 14px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+    animation: fadeInUp 0.2s ease;
 }
 
 .toast--success {
-    background-color: #4CAF50;
+    background-color: var(--coffee-success);
 }
 
 .toast--error {
-    background-color: #da4747;
+    background-color: var(--coffee-danger);
 }
 
 .button-logout {
-    padding: 6px 14px;
-    font-size: 14px;
-    background-color: #da4747;
+    padding: 8px 14px;
+    font-size: 13px;
+    background-color: transparent;
+    color: var(--coffee-danger);
+    border: 1.5px solid rgba(201, 68, 68, 0.35);
+    box-shadow: none;
 }
 
 .button-logout:hover {
-    background-color: #c0392b;
-    border-color: #a93226;
+    background-color: var(--coffee-danger);
+    color: #fff;
+    border-color: var(--coffee-danger);
 }
