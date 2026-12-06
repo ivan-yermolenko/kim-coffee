@@ -19,6 +19,10 @@ var app = express();
 
 app.set('trust proxy', 1); // '1' означає довіру першому проксі-серверу
 
+app.get('/monitor', (req, res) => {
+    res.status(200).json({ status: 'ok' });
+});
+
 app.use(limiter);
 
 // Middleware для обробки JSON-запитів
@@ -34,10 +38,6 @@ app.options('*', cors(corsConfig));
 app.post('/login', login);
 app.post('/refresh', refresh);
 app.post('/logout', logout);
-
-app.get('/monitor', (req, res) => {
-    res.status(200).json({ status: 'ok' });
-})
 
 // Ендпоінти для роботи з сертифікатами
 app.get('/certificate/all', authenticateAccessToken, getAllCertificates);
