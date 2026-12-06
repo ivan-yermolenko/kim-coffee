@@ -5,6 +5,7 @@ var baseBackendUrl =
 
 var loginUrl = `${baseBackendUrl}/login`
 var refreshTokenUrl = `${baseBackendUrl}/refresh`
+var logoutUrl = `${baseBackendUrl}/logout`
 var getAllCertificatesUrl = `${baseBackendUrl}/certificate/all`;
 var getCertificateUrl = `${baseBackendUrl}/certificate/`
 var createCertificateUrl = `${baseBackendUrl}/certificate/create`

@@ -2,7 +2,7 @@ var pool = require("../helpers/db");
 
 var getAllCertificates = async function (req, res) {
     try {
-        var result = await pool.query('SELECT * FROM certificate');
+        var result = await pool.query('SELECT * FROM certificate ORDER BY name ASC');
         res.json(result.rows);
     } catch (err) {
         console.error(err.message);
