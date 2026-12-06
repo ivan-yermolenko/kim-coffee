@@ -35,15 +35,20 @@
     <div v-if="toast.message" class="toast" :class="'toast--' + toast.type">{{ toast.message }}</div>
     <div class="main-container" :class="state === routeState.Certificate ? 'main-container--certificate-showing' : ''">
         <header v-if="state !== routeState.Certificate">
-            <nav>
-                <p @click="changeState(routeState.AllCertificates)">Всі сертифікати</p>
-                <p @click="changeState(routeState.Create)">Створити сертифікат</p>
+            <span class="header__brand">☕ Kim Coffee</span>
+            <nav v-if="isAccess && state !== routeState.Login">
+                <p :class="{ 'nav-active': state === routeState.AllCertificates }" @click="changeState(routeState.AllCertificates)">Всі сертифікати</p>
+                <p :class="{ 'nav-active': state === routeState.Create }" @click="changeState(routeState.Create)">Створити сертифікат</p>
             </nav>
             <button v-if="isAccess && state !== routeState.Login" @click="doLogout" class="button-logout">Вийти</button>
         </header>
 
         <div class="certificate" v-if="state === routeState.Certificate">
-            <div v-if="isLoading" class="loader"></div>
+            <div v-if="isLoading" class="loader-wrapper loader-wrapper--card">
+                <div class="loader"></div>
+                <p class="loader__text">Завантажуємо сертифікат...</p>
+                <p v-if="isSlowLoading" class="loader__subtext">Пробуджуємо сервер, зачекайте кілька секунд ☕</p>
+            </div>
             <div class="certificate__certificate" :class="isLoading ? 'element-hidden' : ''">
                 <div class="certificate__description-wrapper">
                     <p class="certificate__description">
@@ -55,59 +60,92 @@
                             Будь ласка, перевірте правильність qr-коду, або спробуйте пізніше.
                         </span>
                     </p>
+                    <span v-if="currentCertificate?.name && Number(currentCertificate?.amount) === 0" class="certificate__status-badge">
+                        Баланс використано
+                    </span>
                 </div>
-                <button @click="changeState(routeState.Update, currentCertificate.id)" v-if="isAccess">Редагувати
-                    сертифікат
-                </button>
-                <canvas v-if="currentCertificate?.name" id="qrcode"></canvas>
+
+                <div class="certificate__actions" v-if="currentCertificate?.name">
+                    <button v-if="isAccess" @click="changeState(routeState.Update, currentCertificate.id)">
+                        Редагувати сертифікат
+                    </button>
+                    <button class="button-secondary" @click="copyCertificateLink(currentCertificate.id)">
+                        Скопіювати посилання
+                    </button>
+                </div>
+
+                <div v-if="currentCertificate?.name" class="certificate__qr-card">
+                    <canvas @click="downloadQrcode" id="qrcode"></canvas>
+                    <span class="certificate__qr-caption">Покажіть цей QR-код бариста</span>
+                </div>
             </div>
         </div>
 
         <div class="secure-content" v-if="state !== routeState.Certificate">
             <div class="login__wrapper" v-if="state === routeState.Login">
-                <p>Введіть пароль</p>
+                <h2 class="login__title">Вхід для персоналу ☕</h2>
                 <label>
-                    <input type="password" v-model="password" @keyup.enter="doLogin">
+                    Пароль
+                    <input type="password" v-model="password" @keyup.enter="doLogin" placeholder="Введіть пароль">
                 </label>
-                <button @click="doLogin">Авторизуватися</button>
+                <button @click="doLogin" :disabled="!password.length">Авторизуватися</button>
             </div>
             <div style="height: 100%" v-else>
                 <div class="certificates" v-if="state === routeState.AllCertificates">
-                    <div v-if="isLoading" class="loader"></div>
-                    <div v-else>
+                    <div v-if="isLoading" class="loader-wrapper">
+                        <div class="loader"></div>
+                        <p class="loader__text">Завантаження сертифікатів...</p>
+                        <p v-if="isSlowLoading" class="loader__subtext">Пробуджуємо сервер, зачекайте кілька секунд ☕</p>
+                    </div>
+                    <div v-else class="certificates__inner">
                         <div class="certificates__header">
-                            <h3 class="certificates__title">Активні сертифікати</h3>
-                            <label>
-                                <input v-model="searchInput" type="text" placeholder="Почніть вводити назву сертифікату">
-                            </label>
+                            <div class="certificates__title-row">
+                                <h3 class="certificates__title">Активні сертифікати</h3>
+                                <span class="certificates__count">{{ filtredCertificates.length }}</span>
+                            </div>
+                            <div class="search-box">
+                                <input v-model="searchInput" type="text" placeholder="Пошук за назвою сертифіката...">
+                                <button v-if="searchInput" @click="searchInput = ''" class="search-box__clear" title="Очистити">×</button>
+                            </div>
                         </div>
-                        <div class="certificates__certificates">
-                            <div class="certificates__certificate" v-for="certificate of filtredCertificates">
+                        <div v-if="filtredCertificates.length" class="certificates__certificates">
+                            <div class="certificates__certificate" v-for="certificate of filtredCertificates" :key="certificate.id">
                                 <div class="certificates__certificate-description">
-                                    <h4>Назва сертифіката:</h4>
-                                    <p>{{ certificate.name }}</p>
-                                    <hr>
-                                    <p>Сума: {{ certificate.amount }}</p>
+                                    <p class="certificates__certificate-name">{{ certificate.name }}</p>
+                                    <span class="certificates__balance-pill" :class="{ 'certificates__balance-pill--empty': Number(certificate.amount) === 0 }">
+                                        {{ certificate.amount }} грн
+                                    </span>
                                 </div>
                                 <div class="certificates__certificate-actions">
-                                    <button @click="changeState(routeState.Update, certificate.id)">
-                                        <img src="frontend/assets/edit.svg" alt="Icon" width="24" height="24">
+                                    <button class="button-secondary" @click="copyCertificateLink(certificate.id)" title="Скопіювати посилання">
+                                        🔗
                                     </button>
-                                    <button @click="deleteCertificate(certificate.id)" class="button-delete">
-                                        <img src="frontend/assets/delete.svg" alt="Icon" width="24" height="24">
+                                    <button @click="changeState(routeState.Update, certificate.id)" title="Редагувати">
+                                        <img src="frontend/assets/edit.svg" alt="Edit" width="20" height="20">
+                                    </button>
+                                    <button @click="deleteCertificate(certificate.id)" class="button-delete" title="Видалити">
+                                        <img src="frontend/assets/delete.svg" alt="Delete" width="20" height="20">
                                     </button>
                                 </div>
                             </div>
+                        </div>
+                        <div v-else class="certificates__empty">
+                            <p v-if="searchInput">Нічого не знайдено за запитом «{{ searchInput }}»</p>
+                            <p v-else>Сертифікатів поки немає. Створіть перший!</p>
                         </div>
                     </div>
                 </div>
 
                 <div class="certificate-update" v-if="state === routeState.Update">
-                    <div v-if="isLoading" class="loader"></div>
+                    <div v-if="isLoading" class="loader-wrapper">
+                        <div class="loader"></div>
+                        <p class="loader__text">Завантаження даних...</p>
+                    </div>
                     <div :class="currentCertificate?.id ? 'certificate-update__container' : 'element-hidden'">
                         <div class="certificate__canvas-wrapper">
                             <canvas @click="downloadQrcode" :class="isLoading ? 'certificate__canvas--hidden' : ''"
                                     id="qrcode"></canvas>
+                            <span class="certificate__qr-hint">Натисніть на QR-код, щоб завантажити SVG</span>
                         </div>
                         <div class="certificate__create-action">
                             <label>
@@ -117,11 +155,19 @@
                                 <span nameInputError class="ui-error"></span>
                             </label>
                             <label>
-                                Поточний баланс сертифіката
+                                Поточний баланс сертифіката (грн)
                                 <input class="certificate__amount-input" @input="validateAmountInput($event, amountInput)" v-model="amountInput" type="text"
                                        placeholder="Введіть баланс (грн)">
                             </label>
+                            <div class="quick-adjust">
+                                <button type="button" class="quick-adjust__chip" @click="adjustAmount(-100)">-100</button>
+                                <button type="button" class="quick-adjust__chip" @click="adjustAmount(-50)">-50</button>
+                                <button type="button" class="quick-adjust__chip" @click="adjustAmount(50)">+50</button>
+                                <button type="button" class="quick-adjust__chip" @click="adjustAmount(100)">+100</button>
+                                <button type="button" class="quick-adjust__chip" @click="adjustAmount(200)">+200</button>
+                            </div>
                             <button @click="updateCertificate()" :disabled="!String(amountInput).trim().length || !nameInput.trim().length">Змінити дані сертифіката</button>
+                            <button type="button" class="button-secondary" @click="copyCertificateLink(currentCertificate.id)">Скопіювати посилання для клієнта</button>
                         </div>
                     </div>
                 </div>
@@ -129,9 +175,13 @@
                 <div class="certificate__create" v-if="state === routeState.Create">
                     <div class="certificate-create__container">
                         <div class="certificate__canvas-wrapper">
-                            <div v-if="isLoading" class="loader"></div>
-                            <canvas @click="downloadQrcode" :class="isLoading ? 'certificate__canvas--hidden' : ''"
+                            <div v-if="isLoading" class="loader-wrapper">
+                                <div class="loader"></div>
+                                <p class="loader__text">Генеруємо QR-код...</p>
+                            </div>
+                            <canvas @click="downloadQrcode" :class="isLoading || !hasGeneratedQr ? 'certificate__canvas--hidden' : ''"
                                     id="qrcode"></canvas>
+                            <span v-if="hasGeneratedQr && !isLoading" class="certificate__qr-hint">Натисніть на QR-код, щоб завантажити SVG</span>
                         </div>
                         <div class="certificate__create-action">
                             <label>
@@ -141,8 +191,8 @@
                                 <span nameInputError class="ui-error"></span>
                             </label>
                             <label>
-                                Баланс сертифіката
-                                <input class="certificate__amount-input" @input="validateAmountInput($event, amountInput) " v-model="amountInput" type="text"
+                                Баланс сертифіката (грн)
+                                <input class="certificate__amount-input" @input="validateAmountInput($event, amountInput)" v-model="amountInput" type="text"
                                        placeholder="Введіть баланс (грн)">
                             </label>
                             <button @click="createCertificate()" :disabled="!String(amountInput).trim().length || !nameInput.trim().length">
@@ -157,7 +207,7 @@
 </div>
 
 <script>
-    var {createApp, ref, onMounted, computed} = Vue
+    var {createApp, ref, onMounted, computed, watch} = Vue
 
     var VUE = createApp({
         setup() {
@@ -167,16 +217,31 @@
             // methods
             var doLogin = () => DoLogin(password.value)
             var doLogout = () => DoLogout()
-            var createCertificate = () => CreateCertificate({amountInput, nameInput, qrCodeUrl});
+            var createCertificate = () => CreateCertificate({amountInput, nameInput, qrCodeUrl, hasGeneratedQr});
             var updateCertificate = () => UpdateCertificate(currentCertificate.value.id, amountInput, nameInput)
             var deleteCertificate = (id) => DeleteCertificate(id, allCertificates);
             var validateAmountInput = (event) => amountInput.value = event.target.value.replace(/[^0-9]/g, '');
+            var adjustAmount = (delta) => {
+                var current = Number(amountInput.value) || 0;
+                amountInput.value = String(Math.max(0, current + delta));
+            };
+            var copyCertificateLink = async (id) => {
+                if (!id) return;
+                var url = getQrCodeUrl(id);
+                try {
+                    await navigator.clipboard.writeText(url);
+                    showToast('Посилання скопійовано!', 'success');
+                } catch {
+                    showToast('Не вдалося скопіювати посилання', 'error');
+                }
+            };
 
             // variables
             var amountInput = ref('');
             var nameInput = ref('');
             var password = ref('');
             var searchInput = ref('');
+            var hasGeneratedQr = ref(false);
             var toast = ref({ message: '', type: 'success' });
             var toastTimer = null;
 
@@ -189,6 +254,19 @@
             };
 
             var isLoading = ref(false);
+            var isSlowLoading = ref(false);
+            var slowLoadingTimer = null;
+
+            watch(isLoading, (loading) => {
+                if (slowLoadingTimer) clearTimeout(slowLoadingTimer);
+                if (loading) {
+                    slowLoadingTimer = setTimeout(() => {
+                        if (isLoading.value) isSlowLoading.value = true;
+                    }, 3500);
+                } else {
+                    isSlowLoading.value = false;
+                }
+            });
             var state = ref(getHrefInfo().route);
             var allCertificates = ref(null);
             var filteredCertificates = computed(() => {
@@ -243,6 +321,7 @@
                 currentCertificate.value = null;
                 amountInput.value = '';
                 nameInput.value = '';
+                hasGeneratedQr.value = false;
 
                 qrCodeUrl.value = getQrCodeUrl(id);
 
@@ -305,6 +384,8 @@
 
                 // variables
                 isLoading,
+                isSlowLoading,
+                hasGeneratedQr,
                 state,
                 allCertificates,
                 currentCertificate,
@@ -325,6 +406,8 @@
                 doLogout,
                 downloadQrcode,
                 validateAmountInput,
+                adjustAmount,
+                copyCertificateLink,
             }
         }
 

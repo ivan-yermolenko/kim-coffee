@@ -135,19 +135,21 @@ var UpdateCertificate = function (id, amountInput, nameInput) {
     })
 }
 
-var CreateCertificate = function ({ amountInput, nameInput, qrCodeUrl }) {
+var CreateCertificate = function ({ amountInput, nameInput, qrCodeUrl, hasGeneratedQr }) {
     toggleIsLoading(true);
 
     sendRequest('POST', createCertificateUrl, {
         amount: +amountInput.value,
         name: nameInput.value.trim(),
-    }, () => CreateCertificate({ amountInput, nameInput, qrCodeUrl })).then((res) => {
+    }, () => CreateCertificate({ amountInput, nameInput, qrCodeUrl, hasGeneratedQr })).then((res) => {
         toggleIsLoading(false);
         if (res) {
             amountInput.value = '';
             nameInput.value = '';
             generateQrCode(res.id);
             qrCodeUrl.value = getQrCodeUrl(res.id);
+            if (hasGeneratedQr) hasGeneratedQr.value = true;
+            ShowToast('Сертифікат створено! Натисніть на QR для завантаження', 'success');
         }
     }).catch((error) => {
         nameInputValidator(error)
@@ -161,6 +163,7 @@ var DeleteCertificate = function (id, allCertificates) {
     sendRequest('DELETE', deleteCertificateUrl + id, null, () => DeleteCertificate(id, allCertificates)).then(
         () => {
             allCertificates.value = allCertificates.value.filter((certificate) => certificate.id !== id)
+            ShowToast('Сертифікат видалено', 'success');
         }
     )
 }
