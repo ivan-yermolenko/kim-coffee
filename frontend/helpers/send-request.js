@@ -34,8 +34,10 @@ var sendRequest = (method, url, data = null, repeatReqCallback = () => {}) => {
                     var message = responseBody.message;
 
                     if (status === 403) {
+                        localStorage.removeItem('accessToken');
+                        IsAccess.value = false;
                         ChangeState(Routes.Login);
-                    } else if (status === 401) {
+                    } else if (status === 401 && url !== loginUrl) {
                         RefreshToken(repeatReqCallback);
                     }
                     throw new Error(`{ 
@@ -59,29 +61,46 @@ var sendRequest = (method, url, data = null, repeatReqCallback = () => {}) => {
 // AUTH
 var DoLogin = function (password) {
     sendRequest('POST', loginUrl, { password }).then((res) => {
-        if (res) {
-            IsAccess.value = res.accessToken;
+        if (res && res.accessToken) {
+            IsAccess.value = true;
             localStorage.setItem('accessToken', res.accessToken)
             ChangeState(Routes.AllCertificates)
         }
+    }).catch(() => {
+        ShowToast('Невірний пароль', 'error')
     })
+}
+
+var DoLogout = function () {
+    sendRequest('POST', logoutUrl, {}).catch(() => {}).finally(() => {
+        localStorage.removeItem('accessToken');
+        IsAccess.value = false;
+        ChangeState(Routes.Login);
+    });
 }
 
 
 var RefreshToken = function (callbackRepeatRequest = () => {}) {
     if (!IsAccess.value) {
+        localStorage.removeItem('accessToken');
         ChangeState(Routes.Login)
-        throw new Error('Doesn`t have access token')
+        return;
     }
 
     sendRequest('POST', refreshTokenUrl, {}).then((res) => {
-        if (res) {
-            IsAccess.value = !!res.accessToken;
+        if (res && res.accessToken) {
+            IsAccess.value = true;
             localStorage.setItem('accessToken', res.accessToken)
             callbackRepeatRequest()
         } else {
+            localStorage.removeItem('accessToken');
+            IsAccess.value = false;
             ChangeState(Routes.Login)
         }
+    }).catch(() => {
+        localStorage.removeItem('accessToken');
+        IsAccess.value = false;
+        ChangeState(Routes.Login)
     })
 }
 
@@ -107,7 +126,7 @@ var UpdateCertificate = function (id, amountInput, nameInput) {
         name: nameInput.value.trim(),
     }, () => UpdateCertificate(id, amountInput, nameInput)).then((res) => {
         if (res) {
-            alert('Баланс сертифіката зміно')
+            ShowToast('Баланс сертифіката змінено', 'success')
             amountInput.value = res.amount;
             nameInput.value = res.name;
         }
@@ -117,8 +136,6 @@ var UpdateCertificate = function (id, amountInput, nameInput) {
 }
 
 var CreateCertificate = function ({ amountInput, nameInput, qrCodeUrl }) {
-    var baseUrl = getHrefInfo().baseUrl
-
     toggleIsLoading(true);
 
     sendRequest('POST', createCertificateUrl, {
@@ -129,7 +146,7 @@ var CreateCertificate = function ({ amountInput, nameInput, qrCodeUrl }) {
         if (res) {
             amountInput.value = '';
             nameInput.value = '';
-            generateQrCode(`${baseUrl}/update?id=${res.id}`);
+            generateQrCode(res.id);
             qrCodeUrl.value = getQrCodeUrl(res.id);
         }
     }).catch((error) => {
@@ -138,7 +155,7 @@ var CreateCertificate = function ({ amountInput, nameInput, qrCodeUrl }) {
 }
 
 var DeleteCertificate = function (id, allCertificates) {
-    var confirmation = confirm('Ви впевленні, що хочете видалити сертифікат з номером ' + id + '?')
+    var confirmation = confirm('Ви впевнені, що хочете видалити сертифікат з номером ' + id + '?')
     if (!confirmation) return;
 
     sendRequest('DELETE', deleteCertificateUrl + id, null, () => DeleteCertificate(id, allCertificates)).then(
@@ -150,11 +167,11 @@ var DeleteCertificate = function (id, allCertificates) {
 
 // validators
 var nameInputValidator = function (error = '') {
-
     var errorElement = document.querySelector("[nameInputError]")
+    if (!errorElement) return;
 
     if (error.toString().includes('The name already exists. Please choose a different name.')) {
-        errorElement.innerText = 'Сертифікати з таким ім\'ям вже існує';
+        errorElement.innerText = 'Сертифікат з таким ім\'ям вже існує';
     }
 
     setTimeout(() => errorElement.innerText = '', 5000)

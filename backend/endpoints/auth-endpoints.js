@@ -1,11 +1,21 @@
+var crypto = require("crypto");
 var pool = require("./../helpers/db");
 var jwt = require("jsonwebtoken");
 
 var PASSWORD = process.env.CERTIFICATE_PASSWORD;
 var ACCESS_SECRET_KEY = process.env.ACCESS_SECRET_KEY;
 var REFRESH_SECRET_KEY = process.env.REFRESH_SECRET_KEY;
-var REFRESH_AGE = +process.env.REFRESH_AGE;
+var REFRESH_AGE = Number(process.env.REFRESH_AGE) || 10 * 24 * 60 * 60 * 1000;
 var NODE_ENV = process.env.NODE_ENV
+
+function isPasswordMatch(input, expected) {
+    if (typeof input !== 'string' || typeof expected !== 'string' || expected.length === 0) {
+        return false;
+    }
+    var inputHash = crypto.createHash('sha256').update(input).digest();
+    var expectedHash = crypto.createHash('sha256').update(expected).digest();
+    return crypto.timingSafeEqual(inputHash, expectedHash);
+}
 
 // Генеруємо токени
 function generateAccessToken() {
@@ -26,8 +36,7 @@ var cookieOptions = {
 var login = async (req, res) => {
     var password = req.body.password;
 
-    var isPasswordCorrect = password === PASSWORD;
-    if (!isPasswordCorrect) {
+    if (!isPasswordMatch(password, PASSWORD)) {
         return res.status(401).json({ message: 'Invalid credentials' });
     }
 
@@ -79,7 +88,7 @@ var refresh = async (req, res) => {
             res.cookie('refreshToken', newRefreshToken, cookieOptions)
                 .json({ accessToken: newAccessToken });
         } catch (error) {
-            console.error('Database error: ', dbError);
+            console.error('Database error: ', error);
             return res.status(500).json({ message: 'Database error occurred' });
         }
     });
@@ -99,10 +108,30 @@ var deleteExpiredTokens = async () => {
 setInterval(() => {
     console.log('Running daily expired token cleanup...');
     deleteExpiredTokens();
-}, 86400000); // 24 години
+}, 86400000).unref(); // 24 години
 
+
+var logout = async (req, res) => {
+    var refreshToken = req.cookies.refreshToken;
+    try {
+        if (refreshToken) {
+            await pool.query('DELETE FROM refresh_tokens WHERE token = $1', [refreshToken]);
+        }
+    } catch (err) {
+        console.error('Error deleting refresh token on logout:', err.message);
+    }
+
+    res.clearCookie('refreshToken', {
+        httpOnly: true,
+        secure: NODE_ENV === 'production',
+        sameSite: NODE_ENV === 'production' ? 'None' : 'strict',
+    });
+    return res.json({ message: 'Logged out' });
+};
 
 module.exports = {
     login,
     refresh,
+    logout,
+    isPasswordMatch,
 };

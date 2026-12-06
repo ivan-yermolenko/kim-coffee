@@ -10,11 +10,13 @@ var pool = new Pool({
 });
 
 // Перевіряємо підключення
-pool.connect()
-    .then(client => {
-        console.log('Connected to the database!');
-        client.release(); // Завершуємо підключення
-    })
-    .catch(err => console.error('Connection error', err.stack));
+if (process.env.NODE_ENV !== 'test') {
+    pool.connect()
+        .then(client => {
+            console.log('Connected to the database!');
+            client.release(); // Завершуємо підключення
+        })
+        .catch(err => console.error('Connection error', err.stack));
+}
 
 module.exports = pool;

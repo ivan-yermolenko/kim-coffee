@@ -6,6 +6,9 @@
   "scripts": {
     "start": "node backend/index.js",
     "dev": "nodemon backend/index.js",
+    "lint:syntax": "node -c backend/index.js && node -c backend/helpers/validate.js && node -c backend/helpers/auth-middleware.js && node -c backend/helpers/db.js && node -c backend/endpoints/auth-endpoints.js && node -c backend/endpoints/certificate-endpoints.js && node -c frontend/helpers/send-request.js && node -c frontend/helpers/routing-helper.js && node -c frontend/helpers/env.js && node -c frontend/helpers/generate-qr-code.js",
+    "test": "node --test tests/*.test.js",
+    "build": "npm run lint:syntax && npm test",
     "deploy": "node backend/index.js"
   },
   "author": "",

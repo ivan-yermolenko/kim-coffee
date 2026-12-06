@@ -29,14 +29,17 @@
     var ChangeState;
     var IsAccess;
     var IsLoading;
+    var ShowToast;
 </script>
 <div id="app">
+    <div v-if="toast.message" class="toast" :class="'toast--' + toast.type">{{ toast.message }}</div>
     <div class="main-container" :class="state === routeState.Certificate ? 'main-container--certificate-showing' : ''">
         <header v-if="state !== routeState.Certificate">
             <nav>
                 <p @click="changeState(routeState.AllCertificates)">Всі сертифікати</p>
                 <p @click="changeState(routeState.Create)">Створити сертифікат</p>
             </nav>
+            <button v-if="isAccess && state !== routeState.Login" @click="doLogout" class="button-logout">Вийти</button>
         </header>
 
         <div class="certificate" v-if="state === routeState.Certificate">
@@ -64,7 +67,7 @@
             <div class="login__wrapper" v-if="state === routeState.Login">
                 <p>Введіть пароль</p>
                 <label>
-                    <input type="text" v-model="password">
+                    <input type="password" v-model="password" @keyup.enter="doLogin">
                 </label>
                 <button @click="doLogin">Авторизуватися</button>
             </div>
@@ -110,15 +113,15 @@
                             <label>
                                 Назва сертифіката
                                 <input class="certificate__amount-input" v-model="nameInput" type="text"
-                                       placeholder="Введить ім'я сертифікату">
+                                       placeholder="Введіть ім'я сертифікату">
                                 <span nameInputError class="ui-error"></span>
                             </label>
                             <label>
                                 Поточний баланс сертифіката
                                 <input class="certificate__amount-input" @input="validateAmountInput($event, amountInput)" v-model="amountInput" type="text"
-                                       placeholder="Введить баланс (грн)">
+                                       placeholder="Введіть баланс (грн)">
                             </label>
-                            <button @click="updateCertificate()">Змінити дані сертифіката</button>
+                            <button @click="updateCertificate()" :disabled="!String(amountInput).trim().length || !nameInput.trim().length">Змінити дані сертифіката</button>
                         </div>
                     </div>
                 </div>
@@ -134,16 +137,16 @@
                             <label>
                                 Назва сертифіката
                                 <input class="certificate__amount-input" v-model="nameInput" type="text"
-                                       placeholder="Введить ім'я сертифікату">
+                                       placeholder="Введіть ім'я сертифікату">
                                 <span nameInputError class="ui-error"></span>
                             </label>
                             <label>
                                 Баланс сертифіката
                                 <input class="certificate__amount-input" @input="validateAmountInput($event, amountInput) " v-model="amountInput" type="text"
-                                       placeholder="Введить баланс (грн)">
+                                       placeholder="Введіть баланс (грн)">
                             </label>
-                            <button @click="createCertificate()" :disabled="!amountInput.length || !nameInput.length">
-                                Сгенерувати QR-код
+                            <button @click="createCertificate()" :disabled="!String(amountInput).trim().length || !nameInput.trim().length">
+                                Згенерувати QR-код
                             </button>
                         </div>
                     </div>
@@ -163,6 +166,7 @@
 
             // methods
             var doLogin = () => DoLogin(password.value)
+            var doLogout = () => DoLogout()
             var createCertificate = () => CreateCertificate({amountInput, nameInput, qrCodeUrl});
             var updateCertificate = () => UpdateCertificate(currentCertificate.value.id, amountInput, nameInput)
             var deleteCertificate = (id) => DeleteCertificate(id, allCertificates);
@@ -173,46 +177,65 @@
             var nameInput = ref('');
             var password = ref('');
             var searchInput = ref('');
+            var toast = ref({ message: '', type: 'success' });
+            var toastTimer = null;
+
+            var showToast = (message, type = 'success') => {
+                toast.value = { message, type };
+                if (toastTimer) clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    toast.value = { message: '', type: 'success' };
+                }, 3000);
+            };
 
             var isLoading = ref(false);
             var state = ref(getHrefInfo().route);
             var allCertificates = ref(null);
             var filteredCertificates = computed(() => {
+                var list = allCertificates.value ?? [];
                 return !searchInput.value
-                    ? allCertificates.value ?? []
-                    : allCertificates.value.filter((c) =>
-                    c.name.toLowerCase().includes(searchInput.value.toLowerCase())
-                );
+                    ? list
+                    : list.filter((c) =>
+                        c.name.toLowerCase().includes(searchInput.value.toLowerCase())
+                    );
             });
             var currentCertificate = ref(null);
             var isAccess = ref(false);
             var qrCodeUrl = ref('');
+
+            var syncRoute = (pushHistory = false) => {
+                var {isRouteEmpty, route, id} = getHrefInfo();
+                if (isRouteEmpty && isAccess.value) {
+                    changeState(Routes.AllCertificates);
+                    return;
+                }
+                if (isRouteEmpty && !isAccess.value) {
+                    changeState(Routes.Login);
+                    return;
+                }
+                state.value = route;
+                qrCodeUrl.value = getQrCodeUrl(id);
+                if (route === Routes.AllCertificates) {
+                    GetAllCertificates(allCertificates);
+                } else if (route === Routes.Update || route === Routes.Certificate) {
+                    GetCertificate(currentCertificate, amountInput, nameInput, () => {
+                        if (currentCertificate.value?.id) {
+                            generateQrCode(currentCertificate.value.id);
+                        }
+                    });
+                }
+            };
 
             onMounted(() => {
                 // setting global variables
                 ChangeState = changeState;
                 IsAccess = isAccess;
                 IsLoading = isLoading;
+                ShowToast = showToast;
 
-                // local variables
-                var {isRouteEmpty, route, id} = getHrefInfo();
-                state.value = route;
-                isAccess.value = !!localStorage.getItem('accessToken')
-                qrCodeUrl.value = getQrCodeUrl(id);
-
-                // Отримуємо необхідні дані
-                // Переходимо та сторінку всіх сертифікатів, якщо це явно вказано,
-                // або якщо це url не визначено, але при цьому є accessToken
-                if (isRouteEmpty && isAccess.value) {
-                    changeState(Routes.AllCertificates);
-                    GetAllCertificates(allCertificates);
-                } else if (state.value === Routes.AllCertificates) {
-                    GetAllCertificates(allCertificates)
-                } else if (state.value === Routes.Update || state.value === Routes.Certificate) {
-                    GetCertificate(currentCertificate, amountInput, nameInput, () => {
-                        generateQrCode(currentCertificate.value.id);
-                    })
-                }
+                isAccess.value = !!localStorage.getItem('accessToken');
+                syncRoute();
+                window.addEventListener('popstate', () => syncRoute());
             })
 
             var changeState = function (newState, id) {
@@ -234,8 +257,11 @@
                         GetAllCertificates(allCertificates);
                         break;
                     case Routes.Update:
-                        GetCertificate(currentCertificate, amountInput, nameInput)
-                        generateQrCode(id);
+                        GetCertificate(currentCertificate, amountInput, nameInput, () => {
+                            if (currentCertificate.value?.id) {
+                                generateQrCode(currentCertificate.value.id);
+                            }
+                        });
                         break;
                     case Routes.Certificate:
                         GetCertificate(currentCertificate, amountInput, nameInput);
@@ -248,7 +274,9 @@
                     return;
                 }
 
-                var fileName = `qrcode-kim-coffee-${new Date().toString()}.svg` // TODO Переробити назву на name
+                var rawName = currentCertificate.value?.name || nameInput.value || 'certificate';
+                var safeName = rawName.trim().replace(/[^a-zA-Z0-9\u0400-\u04FF_-]+/g, '-');
+                var fileName = `qrcode-kim-coffee-${safeName}.svg`;
 
                 QRCode.toString(qrCodeUrl.value, {type: 'svg'}, (err, svgString) => {
                     if (err) {
@@ -267,6 +295,7 @@
                     document.body.appendChild(link);
                     link.click();
                     document.body.removeChild(link);
+                    URL.revokeObjectURL(link.href);
                 })
             }
 
@@ -284,6 +313,7 @@
                 password,
                 isAccess,
                 searchInput,
+                toast,
                 filtredCertificates: filteredCertificates,
 
                 // methods
@@ -292,6 +322,7 @@
                 changeState,
                 updateCertificate,
                 doLogin,
+                doLogout,
                 downloadQrcode,
                 validateAmountInput,
             }
