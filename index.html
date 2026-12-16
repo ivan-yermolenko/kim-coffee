@@ -92,10 +92,16 @@
             </div>
             <div style="height: 100%" v-else>
                 <div class="certificates" v-if="state === routeState.AllCertificates">
-                    <div v-if="isLoading" class="loader-wrapper">
+                    <div v-if="isLoading || (allCertificates === null && !loadError)" class="loader-wrapper">
                         <div class="loader"></div>
                         <p class="loader__text">Завантаження сертифікатів...</p>
                         <p v-if="isSlowLoading" class="loader__subtext">Пробуджуємо сервер, зачекайте кілька секунд ☕</p>
+                    </div>
+                    <div v-else-if="loadError" class="certificates__inner">
+                        <div class="certificates__empty">
+                            <p>{{ loadError }}</p>
+                            <button style="margin-top: 12px" @click="reloadCertificates">Спробувати ще раз</button>
+                        </div>
                     </div>
                     <div v-else class="certificates__inner">
                         <div class="certificates__header">
@@ -272,6 +278,7 @@
 
             var isLoading = ref(false);
             var isSlowLoading = ref(false);
+            var loadError = ref('');
             var slowLoadingTimer = null;
 
             watch(isLoading, (loading) => {
@@ -286,6 +293,7 @@
             });
             var state = ref(getHrefInfo().route);
             var allCertificates = ref(null);
+            var reloadCertificates = () => GetAllCertificates(allCertificates, loadError);
             var filteredCertificates = computed(() => {
                 var list = allCertificates.value ?? [];
                 return !searchInput.value
@@ -311,7 +319,7 @@
                 state.value = route;
                 qrCodeUrl.value = getQrCodeUrl(id);
                 if (route === Routes.AllCertificates) {
-                    GetAllCertificates(allCertificates);
+                    GetAllCertificates(allCertificates, loadError);
                 } else if (route === Routes.Update || route === Routes.Certificate) {
                     GetCertificate(currentCertificate, amountInput, nameInput, () => {
                         if (currentCertificate.value?.id) {
@@ -340,6 +348,7 @@
                 nameInput.value = '';
                 hasGeneratedQr.value = false;
                 lastCreatedId.value = '';
+                loadError.value = '';
 
                 qrCodeUrl.value = getQrCodeUrl(id);
 
@@ -351,7 +360,7 @@
 
                 switch (newState) {
                     case Routes.AllCertificates:
-                        GetAllCertificates(allCertificates);
+                        GetAllCertificates(allCertificates, loadError);
                         break;
                     case Routes.Update:
                         GetCertificate(currentCertificate, amountInput, nameInput, () => {
@@ -403,6 +412,7 @@
                 // variables
                 isLoading,
                 isSlowLoading,
+                loadError,
                 hasGeneratedQr,
                 lastCreatedId,
                 state,
@@ -427,6 +437,7 @@
                 validateAmountInput,
                 adjustAmount,
                 copyCertificateLink,
+                reloadCertificates,
             }
         }
 

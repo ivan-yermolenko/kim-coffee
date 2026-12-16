@@ -1,16 +1,68 @@
-var toggleIsLoading = (isLoading) => {
-    IsLoading.value = isLoading;
-}
+var activeRequests = 0;
+var refreshPromise = null;
 
-var sendRequest = (method, url, data = null, repeatReqCallback = () => {}) => {
-    toggleIsLoading(true);
+var startLoading = () => {
+    activeRequests += 1;
+    if (IsLoading) IsLoading.value = true;
+};
+
+var stopLoading = () => {
+    activeRequests = Math.max(0, activeRequests - 1);
+    if (activeRequests === 0 && IsLoading) {
+        IsLoading.value = false;
+    }
+};
+
+var redirectToLogin = () => {
+    localStorage.removeItem('accessToken');
+    if (IsAccess) IsAccess.value = false;
+    if (ChangeState) ChangeState(Routes.Login);
+};
+
+var refreshAccessToken = () => {
+    if (refreshPromise) return refreshPromise;
+
+    if (!IsAccess || !IsAccess.value) {
+        redirectToLogin();
+        return Promise.resolve(false);
+    }
+
+    refreshPromise = fetch(refreshTokenUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({}),
+    })
+        .then(async (response) => {
+            const body = await response.json().catch(() => ({}));
+            if (response.ok && body && body.accessToken) {
+                localStorage.setItem('accessToken', body.accessToken);
+                if (IsAccess) IsAccess.value = true;
+                return true;
+            }
+            redirectToLogin();
+            return false;
+        })
+        .catch(() => {
+            redirectToLogin();
+            return false;
+        })
+        .finally(() => {
+            refreshPromise = null;
+        });
+
+    return refreshPromise;
+};
+
+var sendRequest = async (method, url, data = null, isRetry = false) => {
+    startLoading();
 
     const options = {
         method,
         headers: {
             'Content-Type': 'application/json',
-            },
-        credentials: 'include'
+        },
+        credentials: 'include',
     };
 
     const token = localStorage.getItem('accessToken');
@@ -22,127 +74,98 @@ var sendRequest = (method, url, data = null, repeatReqCallback = () => {}) => {
     if (data) {
         options.body = JSON.stringify(data);
     }
+
     try {
-    // Виконуємо запит
-        return fetch(url, options)
-            .then(async (response) => {
-                setTimeout(() => toggleIsLoading(false), 100);
+        const response = await fetch(url, options);
+        const responseBody = await response.json().catch(() => ({})); // Уникаємо помилок, якщо JSON порожній
 
-                const responseBody = await response.json().catch(() => ({})); // Уникаємо помилок, якщо JSON порожній
-                if (!response.ok) {
-                    var status = response.status;
-                    var message = responseBody.message;
+        if (!response.ok) {
+            var status = response.status;
+            var message = responseBody.message;
 
-                    if (status === 403) {
-                        localStorage.removeItem('accessToken');
-                        IsAccess.value = false;
-                        ChangeState(Routes.Login);
-                    } else if (status === 401 && url !== loginUrl) {
-                        RefreshToken(repeatReqCallback);
-                    }
-                    throw new Error(`{ 
-                    "statusCode": "${status}", 
-                    "message": "${message}"
-                }`);
+            if (status === 403) {
+                redirectToLogin();
+            } else if (status === 401 && url !== loginUrl && url !== refreshTokenUrl && !isRetry) {
+                const refreshed = await refreshAccessToken();
+                if (refreshed) {
+                    return await sendRequest(method, url, data, true);
                 }
-                return responseBody;
-            })
-            .catch((error) => {
-                setTimeout(() => toggleIsLoading(false), 100);
-                console.log(error)
-                throw error;
-            });
+            }
+
+            throw new Error(JSON.stringify({ statusCode: String(status), message: message || '' }));
+        }
+
+        return responseBody;
     } catch (error) {
-        console.log('Main fetch catcher')
-        setTimeout(() => toggleIsLoading(false), 100);
+        console.log(error);
+        throw error;
+    } finally {
+        stopLoading();
     }
-}
+};
 
 // AUTH
 var DoLogin = function (password) {
     sendRequest('POST', loginUrl, { password }).then((res) => {
         if (res && res.accessToken) {
             IsAccess.value = true;
-            localStorage.setItem('accessToken', res.accessToken)
-            ChangeState(Routes.AllCertificates)
+            localStorage.setItem('accessToken', res.accessToken);
+            ChangeState(Routes.AllCertificates);
         }
     }).catch(() => {
-        ShowToast('Невірний пароль', 'error')
-    })
-}
+        ShowToast('Невірний пароль', 'error');
+    });
+};
 
 var DoLogout = function () {
     sendRequest('POST', logoutUrl, {}).catch(() => {}).finally(() => {
-        localStorage.removeItem('accessToken');
-        IsAccess.value = false;
-        ChangeState(Routes.Login);
+        redirectToLogin();
     });
-}
-
-
-var RefreshToken = function (callbackRepeatRequest = () => {}) {
-    if (!IsAccess.value) {
-        localStorage.removeItem('accessToken');
-        ChangeState(Routes.Login)
-        return;
-    }
-
-    sendRequest('POST', refreshTokenUrl, {}).then((res) => {
-        if (res && res.accessToken) {
-            IsAccess.value = true;
-            localStorage.setItem('accessToken', res.accessToken)
-            callbackRepeatRequest()
-        } else {
-            localStorage.removeItem('accessToken');
-            IsAccess.value = false;
-            ChangeState(Routes.Login)
-        }
-    }).catch(() => {
-        localStorage.removeItem('accessToken');
-        IsAccess.value = false;
-        ChangeState(Routes.Login)
-    })
-}
+};
 
 // DATA
-var GetAllCertificates = function (allCertificates) {
-    sendRequest('GET', getAllCertificatesUrl, null, () => GetAllCertificates(allCertificates)).then((res) => {
-        allCertificates.value = res;
-    })
-}
+var GetAllCertificates = function (allCertificates, loadError) {
+    if (loadError) loadError.value = '';
+    return sendRequest('GET', getAllCertificatesUrl, null).then((res) => {
+        if (Array.isArray(res)) {
+            allCertificates.value = res;
+        }
+    }).catch(() => {
+        if (loadError && IsAccess && IsAccess.value) {
+            loadError.value = 'Не вдалося завантажити сертифікати. Перевірте з’єднання та спробуйте ще раз.';
+        }
+    });
+};
 
 var GetCertificate = function (currentCertificate, amountInput, nameInput, callback = () => {}) {
-    sendRequest('GET', getCertificateUrl + getHrefInfo().id, null, () => GetCertificate(currentCertificate, amountInput, nameInput)).then((res) => {
+    return sendRequest('GET', getCertificateUrl + getHrefInfo().id, null).then((res) => {
         currentCertificate.value = res;
         amountInput.value = res.amount;
         nameInput.value = res.name;
         callback();
-    })
-}
+    }).catch(() => {});
+};
 
 var UpdateCertificate = function (id, amountInput, nameInput) {
     sendRequest('POST', updateCertificateUrl + id, {
         amount: +amountInput.value,
         name: nameInput.value.trim(),
-    }, () => UpdateCertificate(id, amountInput, nameInput)).then((res) => {
+    }).then((res) => {
         if (res) {
-            ShowToast('Баланс сертифіката змінено', 'success')
+            ShowToast('Баланс сертифіката змінено', 'success');
             amountInput.value = res.amount;
             nameInput.value = res.name;
         }
     }).catch((err) => {
-        nameInputValidator(err)
-    })
-}
+        nameInputValidator(err);
+    });
+};
 
 var CreateCertificate = function ({ amountInput, nameInput, qrCodeUrl, hasGeneratedQr, lastCreatedId }) {
-    toggleIsLoading(true);
-
     sendRequest('POST', createCertificateUrl, {
         amount: +amountInput.value,
         name: nameInput.value.trim(),
-    }, () => CreateCertificate({ amountInput, nameInput, qrCodeUrl, hasGeneratedQr, lastCreatedId })).then((res) => {
-        toggleIsLoading(false);
+    }).then((res) => {
         if (res) {
             amountInput.value = '';
             nameInput.value = '';
@@ -153,30 +176,30 @@ var CreateCertificate = function ({ amountInput, nameInput, qrCodeUrl, hasGenera
             ShowToast('Сертифікат створено! Натисніть на QR для завантаження', 'success');
         }
     }).catch((error) => {
-        nameInputValidator(error)
-    })
-}
+        nameInputValidator(error);
+    });
+};
 
 var DeleteCertificate = function (id, allCertificates) {
-    var confirmation = confirm('Ви впевнені, що хочете видалити сертифікат з номером ' + id + '?')
+    var confirmation = confirm('Ви впевнені, що хочете видалити сертифікат з номером ' + id + '?');
     if (!confirmation) return;
 
-    sendRequest('DELETE', deleteCertificateUrl + id, null, () => DeleteCertificate(id, allCertificates)).then(
-        () => {
-            allCertificates.value = allCertificates.value.filter((certificate) => certificate.id !== id)
-            ShowToast('Сертифікат видалено', 'success');
-        }
-    )
-}
+    sendRequest('DELETE', deleteCertificateUrl + id, null).then(() => {
+        allCertificates.value = (allCertificates.value || []).filter((certificate) => certificate.id !== id);
+        ShowToast('Сертифікат видалено', 'success');
+    }).catch(() => {
+        ShowToast('Не вдалося видалити сертифікат', 'error');
+    });
+};
 
 // validators
 var nameInputValidator = function (error = '') {
-    var errorElement = document.querySelector("[nameInputError]")
+    var errorElement = document.querySelector("[nameInputError]");
     if (!errorElement) return;
 
     if (error.toString().includes('The name already exists. Please choose a different name.')) {
         errorElement.innerText = 'Сертифікат з таким ім\'ям вже існує';
     }
 
-    setTimeout(() => errorElement.innerText = '', 5000)
-}
+    setTimeout(() => errorElement.innerText = '', 5000);
+};

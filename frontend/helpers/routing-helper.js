@@ -9,7 +9,7 @@ var Routes = {
 var getHrefInfo = function () {
     var hrefArray = window.location.href.split('/');
     var lastPart = isMyPath(hrefArray.at(-1)) ? hrefArray.pop() : '';
-    var baseUrl = hrefArray.join('/')
+    var baseUrl = hrefArray.join('/').replace(/\/+$/, '');
 
     // Розділяємо шлях і параметри
     var [route, query] = lastPart.split('?');
